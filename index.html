@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Лабиринт — 3 уровня</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#121a33;
+      --panel2:#0f1730;
+      --text:#e8ecff;
+      --muted:#a9b3d6;
+      --wall:#2c3a6a;
+      --floor:#121a33;
+      --start:#22c55e;
+      --exit:#fbbf24;
+      --player:#60a5fa;
+      --shadow: 0 12px 32px rgba(0,0,0,.35);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(96,165,250,.18), transparent 60%),
+        radial-gradient(900px 600px at 80% 0%, rgba(251,191,36,.14), transparent 55%),
+        radial-gradient(900px 700px at 50% 100%, rgba(34,197,94,.12), transparent 55%),
+        var(--bg);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .app{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:14px;
+    }
+    .topbar{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:14px 16px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .title{
+      display:flex; gap:10px; align-items:center;
+    }
+    .badge{
+      width:36px;height:36px;
+      display:grid; place-items:center;
+      border-radius: 12px;
+      background: rgba(96,165,250,.18);
+      border:1px solid rgba(96,165,250,.25);
+    }
+    .title h1{
+      margin:0;
+      font-size:16px;
+      line-height:1.2;
+      letter-spacing:.2px;
+    }
+    .title .sub{
+      margin:2px 0 0;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .stats{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+    }
+    .pill{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      padding:8px 10px;
+      font-size:12px;
+      color:var(--muted);
+      display:flex;
+      align-items:center;
+      gap:8px;
+      user-select:none;
+    }
+    .pill b{ color:var(--text); font-weight:700; }
+    .btn{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      border-radius: 12px;
+      padding:10px 12px;
+      font-weight:700;
+      font-size:12px;
+      cursor:pointer;
+      transition: transform .08s ease, background .2s ease, border-color .2s ease;
+      user-select:none;
+    }
+    .btn:hover{ background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.18); }
+    .btn:active{ transform: translateY(1px); }
+
+    .main{
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      display:grid;
+      grid-template-columns: 1fr 280px;
+      min-height: 520px;
+    }
+    @media (max-width: 860px){
+      .main{ grid-template-columns: 1fr; }
+      .side{ border-left:none !important; border-top:1px solid rgba(255,255,255,.10); }
+    }
+
+    .stage{
+      padding:14px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background: linear-gradient(180deg, rgba(15,23,48,.65), rgba(15,23,48,.25));
+    }
+    canvas{
+      width: min(640px, 100%);
+      height: auto;
+      border-radius: 16px;
+      background: rgba(0,0,0,.25);
+      border:1px solid rgba(255,255,255,.10);
+      box-shadow: 0 18px 40px rgba(0,0,0,.35);
+      image-rendering: pixelated;
+    }
+
+    .side{
+      padding:14px;
+      background: linear-gradient(180deg, rgba(18,26,51,.75), rgba(18,26,51,.35));
+      border-left:1px solid rgba(255,255,255,.10);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .card{
+      background: rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: 16px;
+      padding:12px;
+    }
+    .card h2{
+      margin:0 0 6px;
+      font-size:13px;
+      letter-spacing:.2px;
+    }
+    .card p, .card li{
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.45;
+    }
+    .card ul{ margin:8px 0 0; padding-left:18px; }
+    .legend{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:8px;
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .key{
+      display:flex; gap:8px; align-items:center;
+      background: rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: 12px;
+      padding:8px 10px;
+    }
+    .dot{ width:10px;height:10px;border-radius:3px; }
+    .controls{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap:8px;
+      margin-top:10px;
+    }
+    .ctrl{
+      background: rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: 14px;
+      padding:10px;
+      text-align:center;
+      font-weight:800;
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, background .2s ease, border-color .2s ease;
+    }
+    .ctrl:hover{ background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); }
+    .ctrl:active{ transform: translateY(1px); }
+    .ctrl.blank{ visibility:hidden; }
+
+    .toast{
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.55);
+      border:1px solid rgba(255,255,255,.12);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      opacity: 0;
+      pointer-events:none;
+      transition: opacity .2s ease, transform .2s ease;
+      backdrop-filter: blur(6px);
+      max-width: min(680px, calc(100% - 24px));
+      text-align:center;
+    }
+    .toast.show{
+      opacity: 1;
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    .modalWrap{
+      position: fixed;
+      inset: 0;
+      display:none;
+      place-items:center;
+      padding: 18px;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+    }
+    .modalWrap.show{ display:grid; }
+    .modal{
+      width: min(720px, 100%);
+      background: linear-gradient(180deg, rgba(18,26,51,.96), rgba(15,23,48,.96));
+      border:1px solid rgba(255,255,255,.12);
+      border-radius: 20px;
+      box-shadow: 0 24px 70px rgba(0,0,0,.55);
+      padding: 16px;
+    }
+    .modal h3{
+      margin:0 0 8px;
+      font-size: 16px;
+      letter-spacing: .2px;
+    }
+    .modal .spoiler{
+      margin: 10px 0 0;
+      padding: 12px;
+      border-radius: 16px;
+      border:1px dashed rgba(255,255,255,.18);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 13px;
+    }
+    .modal .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 14px;
+      justify-content:flex-end;
+    }
+    .modal .btn.primary{
+      background: rgba(96,165,250,.18);
+      border-color: rgba(96,165,250,.30);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="title">
+        <div class="badge">🧩</div>
+        <div>
+          <h1>Лабиринт: 3 уровня</h1>
+          <div class="sub">Управление: WASD / стрелки. Дойди до выхода 🟨.</div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="pill">Уровень: <b id="lvl">1</b>/2</div>
+        <div class="pill">Ходы: <b id="moves">0</b></div>
+        <button class="btn" id="restart">↻ Перезапуск уровня</button>
+        <button class="btn" id="resetAll">⟲ Сбросить всё</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="stage">
+        <canvas id="c" width="640" height="400" aria-label="Игровое поле"></canvas>
+      </div>
+
+      <div class="side">
+        <div class="card">
+          <h2>Как играть</h2>
+          <p>Ты — <b>синий</b> квадратик. Старт — <b>зелёный</b>. Выход — <b>жёлтый</b>.</p>
+          <ul>
+            <li>Стены не проходят.</li>
+            <li>Если застрял — жми «Перезапуск уровня».</li>
+          </ul>
+
+          <div class="legend">
+            <div class="key"><span class="dot" style="background:var(--wall)"></span>Стена</div>
+            <div class="key"><span class="dot" style="background:var(--floor); border:1px solid rgba(255,255,255,.14)"></span>Пол</div>
+            <div class="key"><span class="dot" style="background:var(--start)"></span>Старт</div>
+            <div class="key"><span class="dot" style="background:var(--exit)"></span>Выход</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Кнопки (для телефона/тачпада)</h2>
+          <p>Можно играть мышкой/тачем: нажимай стрелки.</p>
+          <div class="controls">
+            <div class="ctrl blank">·</div>
+            <div class="ctrl" data-dir="up">▲</div>
+            <div class="ctrl blank">·</div>
+
+            <div class="ctrl" data-dir="left">◀</div>
+            <div class="ctrl" data-dir="down">▼</div>
+            <div class="ctrl" data-dir="right">▶</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Подсказка</h2>
+          <p id="hint">На 1 уровне просто обойди стенки по коридору.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modalWrap" id="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <h3 id="mTitle">🎉 Ты прошёл все 3 уровня!</h3>
+      <div class="spoiler" id="spoilerBox"></div>
+      <div class="row">
+        <img src="./img.jpg" alt="">
+        <button class="btn" id="closeModal">Закрыть</button>
+        <button class="btn primary" id="playAgain">Играть снова</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // === НАСТРОЙКА "СПОЙЛЕРА" (можешь поменять текст как хочешь) ===
+  const SPOILER_TEXT =
+    "СПОЙЛЕР: настоящий выход из лабиринта — это не дверь. " +
+    "Это умение не сдаваться, даже когда кажется, что всё тупик 😄\n\n" +
+    "Ладно, по-честному: ты просто стал(а) лучше ориентироваться и терпеливее. " +
+    "А это уже чит-код для многих задач.";
+
+  // === УРОВНИ: # стена, . пол, S старт, E выход ===
+  // Сделано так, чтобы было «простым, но проработанным».
+  const LEVELS = [
+    {
+      name: "Уровень 1",
+      hint: "На 1 уровне просто обойди стенки по коридору.",
+      map: [
+        "####################",
+        "#S....#............#",
+        "#.##..#.######.##..#",
+        "#..#..#......#..#..#",
+        "##.#.#######.#.##..#",
+        "#..#.#.......#.....#",
+        "#.######.#.#######.#",
+        "#......#.#.......#.#",
+        "#.####.#.#####.#.#.#",
+        "#....#.#.....#.#...#",
+        "####.#.#####.#.###.#",
+        "#....#.....#.#...#.#",
+        "#.#########...#.#E.#",
+        "#...........#.#....#",
+        "####################",
+      ]
+    },
+    {
+      name: "Уровень 2",
+      hint: "На 2 уровне держись правой стены — часто помогает.",
+      map: [
+        "#######################",
+        "#S........#...........#",
+        "##.##.###.#.#########.#",
+        "#..#...#..#.....#.....#",
+        "#.#####.#.#####.#.###.#",
+        "#.....#.#.....#.#...#.#",
+        "#####.#.#####.#.###.#.#",
+        "#.....#.....#.#.#...#.#",
+        "#.#########.#.#.#.###.#",
+        "#.#.......#.#...#.....#",
+        "#.#.#####.#.#########.#",
+        "#...#...#.#.........#.#",
+        "###.#.#.#.#########.#.#",
+        "#...#.#.#.....#.....#E#",
+        "#.###.#.#####.#.#####.#",
+        "#.....#.......#.......#",
+        "#######################",
+      ]
+    }
+  ];
+
+  // === РЕНДЕР НА CANVAS ===
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  const elLvl = document.getElementById("lvl");
+  const elMoves = document.getElementById("moves");
+  const elHint = document.getElementById("hint");
+  const toast = document.getElementById("toast");
+
+  const modal = document.getElementById("modal");
+  const spoilerBox = document.getElementById("spoilerBox");
+  const closeModal = document.getElementById("closeModal");
+  const playAgain = document.getElementById("playAgain");
+
+  const btnRestart = document.getElementById("restart");
+  const btnResetAll = document.getElementById("resetAll");
+
+  let levelIndex = 0;
+  let moves = 0;
+
+  let grid = [];
+  let rows = 0;
+  let cols = 0;
+
+  let tile = 20; // будет подгоняться под размер поля
+  let offsetX = 0, offsetY = 0;
+
+  let player = { x: 1, y: 1 };
+  let start = { x: 1, y: 1 };
+  let exit = { x: 1, y: 1 };
+
+  let lastToastTimer = null;
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(lastToastTimer);
+    lastToastTimer = setTimeout(() => toast.classList.remove("show"), 1400);
+  }
+
+  function parseLevel(idx) {
+    const level = LEVELS[idx];
+    const map = level.map;
+
+    rows = map.length;
+    cols = map[0].length;
+
+    grid = new Array(rows).fill(0).map(() => new Array(cols).fill("#"));
+
+    for (let y = 0; y < rows; y++) {
+      const line = map[y];
+      if (line.length !== cols) {
+        throw new Error("Ошибка карты: строки разной длины.");
+      }
+      for (let x = 0; x < cols; x++) {
+        const ch = line[x];
+        grid[y][x] = ch;
+        if (ch === "S") { start = { x, y }; player = { x, y }; }
+        if (ch === "E") { exit = { x, y }; }
+      }
+    }
+
+    // подгоняем размер клетки, чтобы лабиринт красиво влезал в canvas
+    const padding = 18;
+    const maxTileX = Math.floor((canvas.width - padding*2) / cols);
+    const maxTileY = Math.floor((canvas.height - padding*2) / rows);
+    tile = Math.max(12, Math.min(maxTileX, maxTileY));
+
+    const fieldW = cols * tile;
+    const fieldH = rows * tile;
+    offsetX = Math.floor((canvas.width - fieldW) / 2);
+    offsetY = Math.floor((canvas.height - fieldH) / 2);
+
+    moves = 0;
+    elLvl.textContent = String(idx + 1);
+    elMoves.textContent = String(moves);
+    elHint.textContent = level.hint;
+    draw();
+    showToast(level.name);
+  }
+
+  function cellAt(x, y) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return "#";
+    return grid[y][x];
+  }
+
+  function isWalkable(x, y) {
+    const c = cellAt(x, y);
+    return c !== "#";
+  }
+
+  function step(dx, dy) {
+    const nx = player.x + dx;
+    const ny = player.y + dy;
+
+    if (!isWalkable(nx, ny)) {
+      showToast("Там стена 🧱");
+      return;
+    }
+
+    player.x = nx;
+    player.y = ny;
+    moves++;
+    elMoves.textContent = String(moves);
+    draw();
+
+    if (player.x === exit.x && player.y === exit.y) {
+      onWinLevel();
+    }
+  }
+
+  function onWinLevel() {
+    showToast("Выход найден! ✅");
+    if (levelIndex < LEVELS.length - 1) {
+      levelIndex++;
+      setTimeout(() => parseLevel(levelIndex), 350);
+    } else {
+      // финал
+      openModal();
+    }
+  }
+
+  function openModal() {
+    spoilerBox.textContent = "..";
+    modal.classList.add("show");
+  }
+
+  function closeModalNow() {
+    modal.classList.remove("show");
+  }
+
+  function resetLevel() {
+    parseLevel(levelIndex);
+    showToast("Уровень перезапущен");
+  }
+
+  function resetAll() {
+    levelIndex = 0;
+    parseLevel(levelIndex);
+    showToast("Сброс: снова с 1 уровня");
+  }
+
+  // === РИСОВАНИЕ ===
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function draw() {
+    // фон канваса
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // легкая сетка (чтобы было "проработно")
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= canvas.width; x += 20) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += 20) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    // поле
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const px = offsetX + x * tile;
+        const py = offsetY + y * tile;
+        const c = grid[y][x];
+
+        if (c === "#") {
+          // стена
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--wall").trim();
+          roundRect(px + 1, py + 1, tile - 2, tile - 2, Math.max(4, Math.floor(tile * 0.25)));
+          ctx.fill();
+
+          // "ребро"
+          ctx.save();
+          ctx.globalAlpha = 0.25;
+          ctx.fillStyle = "#ffffff";
+          roundRect(px + 2, py + 2, tile - 6, Math.max(3, Math.floor(tile * 0.18)), Math.max(3, Math.floor(tile * 0.2)));
+          ctx.fill();
+          ctx.restore();
+        } else {
+          // пол
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--floor").trim();
+          roundRect(px + 1, py + 1, tile - 2, tile - 2, Math.max(4, Math.floor(tile * 0.25)));
+          ctx.fill();
+        }
+
+        if (c === "S") {
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--start").trim();
+          ctx.globalAlpha = 0.95;
+          roundRect(px + 4, py + 4, tile - 8, tile - 8, Math.max(5, Math.floor(tile * 0.28)));
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        if (c === "E") {
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--exit").trim();
+          ctx.globalAlpha = 0.95;
+          roundRect(px + 4, py + 4, tile - 8, tile - 8, Math.max(5, Math.floor(tile * 0.28)));
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // маленькая "звёздочка"
+          ctx.save();
+          ctx.globalAlpha = 0.7;
+          ctx.fillStyle = "#1b254a";
+          ctx.font = `${Math.max(10, Math.floor(tile*0.6))}px ui-sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("✦", px + tile/2, py + tile/2 + 1);
+          ctx.restore();
+        }
+      }
+    }
+
+    // игрок
+    const ppx = offsetX + player.x * tile;
+    const ppy = offsetY + player.y * tile;
+
+    ctx.save();
+    // тень
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#000000";
+    roundRect(ppx + 5, ppy + 7, tile - 10, tile - 10, Math.max(6, Math.floor(tile * 0.30)));
+    ctx.fill();
+    ctx.restore();
+
+    // тело
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--player").trim();
+    roundRect(ppx + 4, ppy + 4, tile - 8, tile - 8, Math.max(6, Math.floor(tile * 0.30)));
+    ctx.fill();
+
+    // "глазки" чтобы было веселее
+    ctx.save();
+    ctx.fillStyle = "#0b1020";
+    const eye = Math.max(2, Math.floor(tile * 0.10));
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(ppx + tile*0.40, ppy + tile*0.48, eye, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ppx + tile*0.60, ppy + tile*0.48, eye, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // === УПРАВЛЕНИЕ ===
+  function onKey(e) {
+    const k = e.key.toLowerCase();
+    if (["arrowup","w"].includes(k)) { e.preventDefault(); step(0,-1); }
+    else if (["arrowdown","s"].includes(k)) { e.preventDefault(); step(0, 1); }
+    else if (["arrowleft","a"].includes(k)) { e.preventDefault(); step(-1,0); }
+    else if (["arrowright","d"].includes(k)) { e.preventDefault(); step(1, 0); }
+    else if (k === "r") { e.preventDefault(); resetLevel(); }
+  }
+
+  // Клики/тапы по canvas: ставим "направление" кликнутой стороны (простая логика)
+  function onCanvasPointer(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (ev.clientY - rect.top) * (canvas.height / rect.height);
+
+    const pCenterX = offsetX + player.x * tile + tile/2;
+    const pCenterY = offsetY + player.y * tile + tile/2;
+
+    const dx = mx - pCenterX;
+    const dy = my - pCenterY;
+
+    if (Math.abs(dx) > Math.abs(dy)) step(Math.sign(dx), 0);
+    else step(0, Math.sign(dy));
+  }
+
+  // кнопки-стрелки
+  document.querySelectorAll(".ctrl[data-dir]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const dir = btn.getAttribute("data-dir");
+      if (dir === "up") step(0,-1);
+      if (dir === "down") step(0, 1);
+      if (dir === "left") step(-1,0);
+      if (dir === "right") step(1,0);
+    });
+  });
+
+  // === КНОПКИ ===
+  btnRestart.addEventListener("click", resetLevel);
+  btnResetAll.addEventListener("click", resetAll);
+
+  closeModal.addEventListener("click", () => {
+    closeModalNow();
+  });
+
+  playAgain.addEventListener("click", () => {
+    closeModalNow();
+    resetAll();
+  });
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModalNow();
+  });
+
+  window.addEventListener("keydown", onKey, { passive:false });
+  canvas.addEventListener("pointerdown", onCanvasPointer);
+
+  // === СТАРТ ===
+  parseLevel(levelIndex);
+})();
+</script>
+</body>
+</html>
